@@ -11,9 +11,11 @@ Once those 14 days are over, `erase_account` claims the request
 (`request.claim_request`), so a late Keep is refused, and then removes the
 data: it reruns the work stop and removes the memory crons, sends the
 confirmation closing could not, cancels the subscriptions of the account and
-of the orgs that go with it, hands the agents other accounts still use to the
+of the orgs that go with it, clears what other members who aren't active
+there still have in those orgs as their removal would (`other_members`),
+hands the agents other accounts still use to the
 "deleted user" account, removes what lives outside the account's rows
-(marketplace, files, memory, MailerLite), keeps a ban record if the account is
+(marketplace, files, computers, memory, MailerLite), keeps a ban record if the account is
 banned, and deletes its rows, then the PostHog person, then marks the request
 done. The rows go late because they are how the earlier steps find their data,
 so a step that fails leaves the account in place for a rerun to finish. PostHog
@@ -30,6 +32,7 @@ from collections.abc import Awaitable, Callable
 from functools import partial
 
 from backend.data.account_erasure.ban_record import keep_ban_record
+from backend.data.account_erasure.computers import end_computers
 from backend.data.account_erasure.database import delete_rows
 from backend.data.account_erasure.lease import (
     acquire_erasure_lease,
@@ -47,6 +50,7 @@ from backend.data.account_erasure.models import (
     StepStatus,
     Subject,
 )
+from backend.data.account_erasure.other_members import clear_other_members
 from backend.data.account_erasure.preflight import (
     REFUSED_IDS,
     find_blockers,
@@ -83,6 +87,7 @@ Step = Callable[..., Awaitable[StepReport]]
 _SERVICE_OF_STEP = {
     "subscriptions": "stripe",
     "files": "buckets",
+    "computers": "e2b",
     "memory": "falkordb",
     "posthog": "posthog",
     "mailerlite": "mailerlite",
@@ -98,9 +103,11 @@ KeepAlive = Callable[[], Awaitable[bool]]
 _TRACEBACK_STEPS = {
     "stop_work",
     "subscriptions",
+    "other_members",
     "shared_agents",
     "marketplace",
     "files",
+    "computers",
     "memory",
     "posthog",
     "ban_record",
@@ -160,7 +167,7 @@ async def _erase(
     subject.shared_graph_ids = plan.graph_ids
     subject.kept_listing_ids = plan.listing_ids
     blockers = await find_blockers(subject)
-    return await _run(subject, _erasure_steps(), blockers, dry_run, keepalive)
+    return await _run(subject, erasure_steps(), blockers, dry_run, keepalive)
 
 
 async def _run(
@@ -254,14 +261,16 @@ def _stop_on_a_missing_service(result: StepReport) -> StepReport:
     )
 
 
-def _erasure_steps() -> list[tuple[str, Step]]:
+def erasure_steps() -> list[tuple[str, Step]]:
     return [
         ("stop_work", stop_work),
         ("confirmation", send_confirmation),
         ("subscriptions", cancel_subscriptions),
+        ("other_members", clear_other_members),
         ("shared_agents", transfer_shared_agents),
         ("marketplace", delete_marketplace),
         ("files", delete_files),
+        ("computers", end_computers),
         ("memory", delete_memory),
         ("mailerlite", forget_mailerlite_subscriber),
         ("ban_record", keep_ban_record),
