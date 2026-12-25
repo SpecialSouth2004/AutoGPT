@@ -12,6 +12,7 @@ from backend.api.features.experts import kickoff as experts_kickoff
 from backend.api.features.experts import routine_jobs as experts_routine_jobs
 from backend.api.features.experts import scheduling as experts_scheduling
 from backend.api.features.experts import spend_approval as experts_spend_approval
+from backend.api.features.experts import team_expert_chats
 from backend.api.features.library.db import (
     add_store_agent_to_library,
     bulk_move_agents_to_folder,
@@ -100,6 +101,7 @@ from backend.data import skill_publication as skill_publication_data
 from backend.data import skill_reviews as skill_reviews_data
 from backend.data import skill_use as skill_use_data
 from backend.data import skill_versions as skill_versions_data
+from backend.data import team_expert_connections
 from backend.data.account_deletion import is_account_closed
 from backend.data.account_erasure.request import stalled_user_ids
 from backend.data.account_erasure.sweep import start_account_erasure_sweep
@@ -659,6 +661,20 @@ class DatabaseManager(AppService):
     get_usable_shared_credential = _(
         shared_credential_access.get_usable_shared_credential
     )
+    # A turn's or run's connections as a team's expert
+    # (backend.integrations.expert_connections).
+    is_team_expert = _(team_expert_connections.is_team_expert)
+    team_expert_actor = _(team_expert_connections.team_expert_actor)
+    team_expert_of_chat = _(team_expert_connections.team_expert_of_chat)
+    team_expert_connection_ids = _(team_expert_connections.team_expert_connection_ids)
+    # A member's chat with a team's expert
+    # (backend.api.features.experts.team_expert_chats).
+    check_team_expert = _(team_expert_chats.check_team_expert)
+    team_expert_autopilot_mode = _(team_expert_chats.team_expert_autopilot_mode)
+    list_team_expert_connections = _(
+        team_expert_connections.list_team_expert_connections
+    )
+    get_team_expert_connection = _(team_expert_connections.get_team_expert_connection)
 
     # ============ User Comms ============ #
     get_active_user_ids_in_timerange = _(get_active_user_ids_in_timerange)
@@ -930,6 +946,7 @@ class DatabaseManager(AppService):
     expert_row_exists = _(experts_db.expert_row_exists)
     resolve_attributable_expert = _(experts_db.resolve_attributable_expert)
     list_experts = _(experts_db.list_experts)
+    expert_team_names = _(experts_db.expert_team_names)
     resolve_private_expert_tenancy = _(experts_db.resolve_private_expert_tenancy)
     check_private_expert = _(experts_db.check_private_expert)
     get_autopilot_mode = _(experts_db.get_autopilot_mode)
@@ -1078,6 +1095,7 @@ class DatabaseManager(AppService):
     # tool-pair boundary expansion + visibility guarantees apply uniformly
     # across the LLM-context and UI scroll paths.
     get_chat_session_metadata = _(chat_db.get_chat_session_metadata)
+    existing_chat_ids = _(chat_db.existing_chat_ids)
     is_chat_participant = _(chat_participants_db.is_chat_participant)
     list_chat_participants = _(chat_participants_db.list_chat_participants)
     get_chat_messages_paginated = _(chat_db.get_chat_messages_paginated)
@@ -1092,6 +1110,7 @@ class DatabaseManager(AppService):
     get_user_chat_sessions = _(chat_db.get_user_chat_sessions)
     get_builder_session_id = _(chat_db.get_builder_session_id)
     list_recent_chat_sessions = _(chat_db.list_recent_chat_sessions)
+    has_message_from_session = _(chat_db.has_message_from_session)
     get_user_chat_session_groups = _(chat_db.get_user_chat_session_groups)
     set_session_pending_question = _(chat_db.set_session_pending_question)
     clear_session_pending_question = _(chat_db.clear_session_pending_question)
@@ -1203,6 +1222,9 @@ class DatabaseManagerClient(AppServiceClient):
     update_graph_execution_start_time = _(d.update_graph_execution_start_time)
     update_graph_execution_stats = _(d.update_graph_execution_stats)
     upsert_execution_output = _(d.upsert_execution_output)
+
+    # Chats
+    existing_chat_ids = _(d.existing_chat_ids)
 
     # Graphs
     get_graph_metadata = _(d.get_graph_metadata)
@@ -1366,6 +1388,14 @@ class DatabaseManagerAsyncClient(AppServiceClient):
         d.get_near_expiry_shared_oauth_credentials
     )
     get_usable_shared_credential = d.get_usable_shared_credential
+    is_team_expert = d.is_team_expert
+    team_expert_actor = d.team_expert_actor
+    team_expert_of_chat = d.team_expert_of_chat
+    team_expert_connection_ids = d.team_expert_connection_ids
+    check_team_expert = d.check_team_expert
+    team_expert_autopilot_mode = d.team_expert_autopilot_mode
+    list_team_expert_connections = d.list_team_expert_connections
+    get_team_expert_connection = d.get_team_expert_connection
 
     # ============ Human In The Loop ============ #
     cancel_pending_reviews_for_execution = d.cancel_pending_reviews_for_execution
@@ -1640,6 +1670,7 @@ class DatabaseManagerAsyncClient(AppServiceClient):
     expert_row_exists = d.expert_row_exists
     resolve_attributable_expert = d.resolve_attributable_expert
     list_experts = d.list_experts
+    expert_team_names = d.expert_team_names
     resolve_private_expert_tenancy = d.resolve_private_expert_tenancy
     check_private_expert = d.check_private_expert
     get_autopilot_mode = d.get_autopilot_mode
@@ -1771,6 +1802,7 @@ class DatabaseManagerAsyncClient(AppServiceClient):
     get_user_chat_sessions = d.get_user_chat_sessions
     get_builder_session_id = d.get_builder_session_id
     list_recent_chat_sessions = d.list_recent_chat_sessions
+    has_message_from_session = d.has_message_from_session
     get_user_chat_session_groups = d.get_user_chat_session_groups
     set_session_pending_question = d.set_session_pending_question
     clear_session_pending_question = d.clear_session_pending_question
